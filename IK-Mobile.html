@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>IK-Mobile</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/3063/3063822.png">
+<style>
+body{margin:0;font-family:Arial;background:#e6f5ea}
+header{background:#2ecc71;color:white;padding:20px;text-align:center}
+.container{padding:20px;max-width:500px;margin:auto}
+.card{background:white;padding:15px;border-radius:14px;margin-bottom:15px;
+box-shadow:0 5px 15px rgba(0,0,0,.1)}
+button,input,a{
+width:100%;padding:12px;margin-top:8px;border-radius:10px;
+border:1px solid #ccc;font-size:15px;text-decoration:none
+}
+button{background:#27ae60;color:white;border:none}
+button:disabled{background:#aaa}
+.stat{margin:6px 0}
+.level{font-weight:bold}
+small{color:gray}
+</style>
+</head>
+<body>
+
+<header>
+<h2>IK-Mobile 💚</h2>
+<p>Зарабатывай — покупай ГБ и минуты</p>
+</header>
+
+<div class="container">
+
+<!-- АВТОРИЗАЦИЯ -->
+<div class="card" id="auth">
+<h3>🔐 Регистрация / Вход</h3>
+<input id="phone" placeholder="Номер телефона">
+<input id="pass" placeholder="Пароль">
+<button onclick="login()">Войти / Создать</button>
+<p id="msg"></p>
+</div>
+
+<div id="app" style="display:none">
+
+<!-- ПРОФИЛЬ -->
+<div class="card">
+<h3>👤 Личный кабинет</h3>
+<p class="stat">📞 <span id="pPhone"></span></p>
+<p class="stat">🏆 Уровень: <span id="pLevel"></span></p>
+<p class="stat">💳 Кредиты: <span id="pCredits"></span></p>
+<p class="stat">📶 ГБ: <span id="pGB"></span></p>
+<p class="stat">📞 Минуты: <span id="pMin"></span></p>
+</div>
+
+<!-- ЗАДАНИЯ -->
+<div class="card">
+<h3>🎯 Задания (1 раз в день)</h3>
+
+<a href="https://youtube.com" target="_blank">📺 Подписаться на YouTube</a>
+<button onclick="task('yt',10,this)">Получить +10</button>
+
+<a href="https://t.me" target="_blank">📢 Подписаться на Telegram</a>
+<button onclick="task('tg',5,this)">Получить +5</button>
+
+<a href="https://google.com" target="_blank">🌐 Посетить сайт</a>
+<button onclick="task('site',3,this)">Получить +3</button>
+
+<p id="timer"><small></small></p>
+</div>
+
+<!-- БОНУС -->
+<div class="card">
+<h3>🎁 Ежедневный бонус</h3>
+<button onclick="bonus()">Получить бонус</button>
+<p id="bonusMsg"></p>
+</div>
+
+<!-- ПОКУПКИ -->
+<div class="card">
+<h3>📶 Интернет</h3>
+<button onclick="buyGB(5,10)">5 ГБ — 10 кредитов</button>
+<button onclick="buyGB(10,18)">10 ГБ — 18 кредитов</button>
+</div>
+
+<div class="card">
+<h3>📞 Минуты</h3>
+<button onclick="buyMin(100,5)">100 минут — 5 кредитов</button>
+<button onclick="buyMin(300,12)">300 минут — 12 кредитов</button>
+</div>
+
+</div>
+</div>
+
+<script>
+let users = JSON.parse(localStorage.getItem("ikUsers")) || {};
+let user = null;
+const DAY = 86400000;
+
+function login(){
+  let phone = phoneInput.value;
+  let pass = passInput.value;
+  if(!phone||!pass){msg.innerText="Заполни всё";return;}
+  if(!users[phone]){
+    users[phone]={pass,credits:0,gb:0,min:0,tasks:{},bonus:0};
+  }
+  if(users[phone].pass!==pass){msg.innerText="Неверный пароль";return;}
+  user=phone; save(); show();
+}
+
+function show(){
+  auth.style.display="none";
+  app.style.display="block";
+  update();
+}
+
+function level(c){
+  if(c<20) return "Новичок";
+  if(c<50) return "Продвинутый";
+  if(c<100) return "Профи";
+  return "VIP";
+}
+
+function update(){
+  let u=users[user];
+  pPhone.innerText=user;
+  pCredits.innerText=u.credits;
+  pGB.innerText=u.gb;
+  pMin.innerText=u.min;
+  pLevel.innerText=level(u.credits);
+  updateTimer();
+}
+
+function task(name,reward,btn){
+  let u=users[user];
+  let last=u.tasks[name]||0;
+  if(Date.now()-last<DAY){alert("Задание уже выполнено сегодня");return;}
+  u.tasks[name]=Date.now();
+  u.credits+=reward;
+  btn.disabled=true;
+  save(); update();
+}
+
+function updateTimer(){
+  let u=users[user];
+  let times=Object.values(u.tasks);
+  if(!times.length) return;
+  let next=Math.max(...times)+DAY-Date.now();
+  if(next>0){
+    let h=Math.floor(next/3600000);
+    timer.innerHTML="<small>Следующее задание через "+h+" ч</small>";
+  }
+}
+
+function bonus(){
+  let u=users[user];
+  if(Date.now()-u.bonus<DAY){bonusMsg.innerText="Бонус уже получен";return;}
+  let r=Math.random();
+  if(r<0.6){u.credits+=5;bonusMsg.innerText="+5 кредитов";}
+  else if(r<0.85){u.gb+=1;bonusMsg.innerText="+1 ГБ";}
+  else{u.min+=20;bonusMsg.innerText="+20 минут";}
+  u.bonus=Date.now();
+  save(); update();
+}
+
+function buyGB(g,c){
+  let u=users[user];
+  if(u.credits<c) return alert("Мало кредитов");
+  u.credits-=c; u.gb+=g; save(); update();
+}
+
+function buyMin(m,c){
+  let u=users[user];
+  if(u.credits<c) return alert("Мало кредитов");
+  u.credits-=c; u.min+=m; save(); update();
+}
+
+function save(){localStorage.setItem("ikUsers",JSON.stringify(users));}
+
+const phoneInput=document.getElementById("phone");
+const passInput=document.getElementById("pass");
+const msg=document.getElementById("msg");
+const auth=document.getElementById("auth");
+const app=document.getElementById("app");
+const pPhone=document.getElementById("pPhone");
+const pCredits=document.getElementById("pCredits");
+const pGB=document.getElementById("pGB");
+const pMin=document.getElementById("pMin");
+const pLevel=document.getElementById("pLevel");
+const timer=document.getElementById("timer");
+const bonusMsg=document.getElementById("bonusMsg");
+</script>
+
+</body>
+</html>
